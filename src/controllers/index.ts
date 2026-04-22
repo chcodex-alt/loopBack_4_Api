@@ -1,3 +1,4 @@
 export * from './ping.controller';
 export * from './user-controller.controller';
 export * from './leads.controller';
+export * from './dashboard.controller';
