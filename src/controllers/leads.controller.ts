@@ -1,19 +1,18 @@
 import {
   Count,
   CountSchema,
-  Filter,
   FilterExcludingWhere,
   repository,
-  Where,
+  Where
 } from '@loopback/repository';
 import {
-  post,
-  param,
+  del,
   get,
   getModelSchemaRef,
+  param,
   patch,
+  post,
   put,
-  del,
   requestBody,
   response,
 } from '@loopback/rest';
@@ -23,8 +22,8 @@ import {LeadsRepository} from '../repositories';
 export class LeadsController {
   constructor(
     @repository(LeadsRepository)
-    public leadsRepository : LeadsRepository,
-  ) {}
+    public leadsRepository: LeadsRepository,
+  ) { }
 
   @post('/leads')
   @response(200, {
@@ -57,23 +56,55 @@ export class LeadsController {
   ): Promise<Count> {
     return this.leadsRepository.count(where);
   }
-
   @get('/leads')
   @response(200, {
-    description: 'Array of Leads model instances',
+    description: 'Paginated Leads',
     content: {
       'application/json': {
         schema: {
-          type: 'array',
-          items: getModelSchemaRef(Leads, {includeRelations: true}),
+          type: 'object',
+          properties: {
+            data: {
+              type: 'array',
+              items: getModelSchemaRef(Leads, {includeRelations: true}),
+            },
+            total: {type: 'number'},
+          },
         },
       },
     },
   })
   async find(
-    @param.filter(Leads) filter?: Filter<Leads>,
-  ): Promise<Leads[]> {
-    return this.leadsRepository.find(filter);
+    @param.query.number('page') page: number = 1,
+    @param.query.number('limit') limit: number = 5,
+    @param.query.string('search') search?: string,
+  ): Promise<{data: Leads[]; total: number}> {
+
+    const skip = (page - 1) * limit;
+
+    let where = {};
+
+    if (search) {
+      where = {
+        or: [
+          {name: {like: `%${search}%`}},
+          {email: {like: `%${search}%`}},
+          {mobile: {like: `%${search}%`}}
+        ]
+      };
+    }
+
+    const data = await this.leadsRepository.find({
+      where,
+      limit,
+      skip,
+      order: ['id DESC'], // optional sorting
+    });
+
+    const countResult = await this.leadsRepository.count();
+    const total = countResult.count;
+
+    return {data, total};
   }
 
   @patch('/leads')
